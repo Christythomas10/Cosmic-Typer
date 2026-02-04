@@ -1,0 +1,180 @@
+import { useState, useEffect } from 'react';
+import SpaceBackground from '@/components/SpaceBackground';
+import PlayerSelect from '@/components/PlayerSelect';
+import TypingGame from '@/components/TypingGame';
+import GameResults from '@/components/GameResults';
+
+/**
+ * Cosmic Typer - A Fast Typing Game
+ * 
+ * Main game controller that manages:
+ * - Player selection and management
+ * - Game state transitions
+ * - Results display
+ */
+
+// Game states
+type GameState = 'player-select' | 'playing' | 'results';
+
+// Player session data stored in localStorage
+interface PlayerData {
+  name: string;
+  highestWpm: number;
+  highestAccuracy: number;
+  gamesPlayed: number;
+}
+
+// Game end result type
+interface GameResult {
+  playerName: string;
+  accuracy: number;
+  wpm: number;
+  fastestWpm: number;
+  totalWords: number;
+  roundStats: Array<{
+    round: number;
+    correctWords: number;
+    accuracy: number;
+    wpm: number;
+  }>;
+}
+
+const LOCAL_STORAGE_KEY = 'cosmic-typer-players';
+
+const Index = () => {
+  const [gameState, setGameState] = useState<GameState>('player-select');
+  const [players, setPlayers] = useState<string[]>([]);
+  const [currentPlayer, setCurrentPlayer] = useState<string | null>(null);
+  const [lastResult, setLastResult] = useState<GameResult | null>(null);
+
+  // Load players from localStorage on mount
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
+      if (stored) {
+        const playerData: PlayerData[] = JSON.parse(stored);
+        setPlayers(playerData.map(p => p.name));
+      }
+    } catch (e) {
+      console.error('Failed to load player data:', e);
+    }
+  }, []);
+
+  /**
+   * Save player to localStorage
+   */
+  const savePlayer = (name: string, stats?: Partial<PlayerData>) => {
+    try {
+      const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
+      const playerData: PlayerData[] = stored ? JSON.parse(stored) : [];
+      
+      const existingIndex = playerData.findIndex(p => p.name === name);
+      
+      if (existingIndex >= 0) {
+        // Update existing player
+        playerData[existingIndex] = {
+          ...playerData[existingIndex],
+          ...stats,
+        };
+      } else {
+        // Add new player
+        playerData.push({
+          name,
+          highestWpm: stats?.highestWpm || 0,
+          highestAccuracy: stats?.highestAccuracy || 0,
+          gamesPlayed: stats?.gamesPlayed || 0,
+        });
+      }
+      
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(playerData));
+      setPlayers(playerData.map(p => p.name));
+    } catch (e) {
+      console.error('Failed to save player data:', e);
+    }
+  };
+
+  /**
+   * Handle player selection
+   */
+  const handleSelectPlayer = (name: string) => {
+    setCurrentPlayer(name);
+    setGameState('playing');
+  };
+
+  /**
+   * Handle new player creation
+   */
+  const handleNewPlayer = (name: string) => {
+    savePlayer(name);
+    setCurrentPlayer(name);
+    setGameState('playing');
+  };
+
+  /**
+   * Handle game end
+   */
+  const handleGameEnd = (result: GameResult) => {
+    setLastResult(result);
+    
+    // Update player stats
+    savePlayer(result.playerName, {
+      highestWpm: result.fastestWpm,
+      highestAccuracy: result.accuracy,
+      gamesPlayed: 1, // This would increment in a real implementation
+    });
+    
+    setGameState('results');
+  };
+
+  /**
+   * Play again with same player
+   */
+  const handlePlayAgain = () => {
+    setGameState('playing');
+  };
+
+  /**
+   * Go back to player selection
+   */
+  const handleBackToMenu = () => {
+    setGameState('player-select');
+    setCurrentPlayer(null);
+    setLastResult(null);
+  };
+
+  return (
+    <div className="space-container">
+      {/* Animated Space Background */}
+      <SpaceBackground />
+
+      {/* Player Selection */}
+      {gameState === 'player-select' && (
+        <PlayerSelect
+          players={players}
+          onSelectPlayer={handleSelectPlayer}
+          onNewPlayer={handleNewPlayer}
+        />
+      )}
+
+      {/* Game */}
+      {gameState === 'playing' && currentPlayer && (
+        <TypingGame
+          playerName={currentPlayer}
+          onGameEnd={handleGameEnd}
+          onBack={handleBackToMenu}
+        />
+      )}
+
+      {/* Results */}
+      {gameState === 'results' && lastResult && (
+        <GameResults
+          {...lastResult}
+          onPlayAgain={handlePlayAgain}
+          onBackToMenu={handleBackToMenu}
+        />
+      )}
+    </div>
+  );
+};
+
+export default Index;
