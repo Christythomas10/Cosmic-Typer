@@ -1,0 +1,17 @@
+body {
+  font-family: monospace;
+  background: #0b0e14;
+  color: #e6e6e6;
+}
+
+.correct {
+  color: #9ece6a;
+}
+
+.incorrect {
+  color: #f7768e;
+}
+
+.cursor {
+  border-left: 2px solid white;
+}
